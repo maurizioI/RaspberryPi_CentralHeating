@@ -90,14 +90,6 @@ if (file_exists("config/emon_hindex_feed_ID")) {
 // URL get heating status (vecchio dispositivo, sostituito dallo Shelly)
 //$URL_GET_STATUS = 'http://192.168.5.20/password/get_status';
 
-// URL get temperature
-//$URL_GET_TEMP = 'http://192.168.5.20/password/get_hindex';
-$URL_GET_TEMP = 'http://' . $emoncms_address . '/emoncms/feed/fetch.json?ids=' .$emon_temperature_feed_ID. '&apikey=' .$emon_read_apikey;
-
-$URL_GET_HUMIDITY = 'http://' . $emoncms_address . '/emoncms/feed/fetch.json?ids=' .$emon_humidity_feed_ID. '&apikey=' .$emon_read_apikey;
-
-$URL_GET_HINDEX = 'http://' . $emoncms_address . '/emoncms/feed/fetch.json?ids=' .$emon_hindex_feed_ID. '&apikey=' .$emon_read_apikey;
-
 // URL switch on/off heating (vecchio dispositivo, sostituito dallo Shelly)
 //$URL_SWITCH_ON = 'http://192.168.5.20/password/on';
 //$URL_SWITCH_OFF = 'http://192.168.5.20/password/off';

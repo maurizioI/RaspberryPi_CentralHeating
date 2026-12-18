@@ -2,7 +2,7 @@
 
 // functions.php
 // Bulk of code and functions used throughout the system
-// If you want to use a current temperatre from alternative source, edit the getTemp() function below.
+// Le temperature arrivano da emoncms (getAll), la caldaia e' comandata dallo Shelly (shellyRpc).
 
 
 require("config.php");
@@ -25,15 +25,6 @@ function getExtTemp() {
 	}
 	
 	//echo '<pre>' . print_r($json, true) . '</pre>';
-	return $temp;
-}
-
-function getTemp() {
-	// get temp from arduino
-	global $URL_GET_TEMP, $context;
-    $temp = file_get_contents($URL_GET_TEMP, false, $context);
-    if ($temp == false) 
-    	$temp = $OffTemp;
 	return $temp;
 }
 
@@ -130,6 +121,11 @@ function getNextChange($schedule) {
 function shellyRpc($method, $params = array()) {
 	global $shelly_address, $shelly_user, $shelly_password, $shelly_timeout, $logFile;
 
+	if (!function_exists("curl_init")) {
+		file_put_contents($logFile, date("d/m/y @ H:i") . " ERRORE: manca l'estensione php-curl, impossibile comandare lo Shelly\n", FILE_APPEND);
+		return null;
+	}
+
 	$body = json_encode(array("id" => 1, "method" => $method, "params" => (object)$params));
 
 	$ch = curl_init("http://" . $shelly_address . "/rpc");
@@ -186,11 +182,8 @@ function getHeatingColor($status) {
 		return "label-default";
 }
 
-function getBoostStatus($mode) {
-	// mode = 0 --> auto, mode = 1 --> emergenza su arduino
-	if (intval($mode) == 1)
-		return "Emergenza ON";
-	else if (isBoostActive())
+function getBoostStatus() {
+	if (isBoostActive())
 		return "Attivo";
 	else
 		return "Non Attivo";
@@ -272,14 +265,18 @@ function switchHeatingOff() {
 
 function getAll() {
 	global $URL_GET_ALL, $context;
-	$rawdata = file_get_contents($URL_GET_ALL, false, $context);
-	if ($rawdata == false) $data = ["Non disponibile", "Non disponibile", "Non disponibile"];
-	else {
-		//  temp, humidity, hindex
-		$data = array_map('floatval', explode(',', trim($rawdata, "[")));
-    }
-    $data[3] = isHeatingActive();	// true = acceso, false = spento, null = Shelly non raggiungibile
-    $data[4] = 0; //intval(isBoostActive());
+	// temp = $data[0], humidity = $data[1], hindex = $data[2], status = $data[3]
+	// Valori da emoncms: float se validi, "Non disponibile" se emoncms non risponde o il feed e' vuoto
+	$data = ["Non disponibile", "Non disponibile", "Non disponibile"];
+	$rawdata = @file_get_contents($URL_GET_ALL, false, $context);
+	if ($rawdata !== false) {
+		$values = json_decode($rawdata, true);	// es. [21.3,60.1,21.0]
+		if (is_array($values))
+			for ($i = 0; $i < 3; $i++)
+				if (isset($values[$i]) && is_numeric($values[$i]))
+					$data[$i] = floatval($values[$i]);
+	}
+	$data[3] = isHeatingActive();	// true = acceso, false = spento, null = Shelly non raggiungibile
 	return $data;
 }
 
