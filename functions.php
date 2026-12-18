@@ -125,30 +125,62 @@ function getNextChange($schedule) {
 	return "Non disponibile";
 }
 
-function isHeatingActive() {  
-    // get value from arduino
-    global $URL_GET_STATUS, $gpioOn, $context;
-    $status = file_get_contents($URL_GET_STATUS, false, $context);
-    if ($status == false) {
-    	echo "ERROR on getting status";
-    }
-    $resultArray = explode(PHP_EOL, $status);
-    $status = intval($resultArray[1]);
-    if ($status == $gpioOn) return true;
-    else return false;
+// Chiamata RPC allo Shelly (Gen2+): POST JSON-RPC su http://<shelly>/rpc
+// Ritorna l'array "result" della risposta, oppure null se lo Shelly non risponde o risponde con un errore
+function shellyRpc($method, $params = array()) {
+	global $shelly_address, $shelly_user, $shelly_password, $shelly_timeout, $logFile;
+
+	$body = json_encode(array("id" => 1, "method" => $method, "params" => (object)$params));
+
+	$ch = curl_init("http://" . $shelly_address . "/rpc");
+	curl_setopt($ch, CURLOPT_POST, true);
+	curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+	curl_setopt($ch, CURLOPT_HTTPHEADER, array("Content-Type: application/json"));
+	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $shelly_timeout);
+	curl_setopt($ch, CURLOPT_TIMEOUT, $shelly_timeout);
+	if ($shelly_password != "") {
+		curl_setopt($ch, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
+		curl_setopt($ch, CURLOPT_USERPWD, $shelly_user . ":" . $shelly_password);
+	}
+	$raw = curl_exec($ch);
+	$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+	$curlError = curl_error($ch);
+	curl_close($ch);
+
+	if ($raw === false || $httpCode != 200) {
+		file_put_contents($logFile, date("d/m/y @ H:i") . " ERRORE Shelly $method: HTTP $httpCode $curlError\n", FILE_APPEND);
+		return null;
+	}
+	$json = json_decode($raw, true);
+	if (!is_array($json) || isset($json["error"]) || !isset($json["result"])) {
+		file_put_contents($logFile, date("d/m/y @ H:i") . " ERRORE Shelly $method: risposta non valida: $raw\n", FILE_APPEND);
+		return null;
+	}
+	return $json["result"];
+}
+
+// Stato del relè caldaia: true = acceso, false = spento, null = Shelly non raggiungibile
+function isHeatingActive() {
+	global $shelly_switch_id;
+	$result = shellyRpc("Switch.GetStatus", array("id" => $shelly_switch_id));
+	if ($result === null || !isset($result["output"])) return null;
+	return ($result["output"] === true);
 }
 
 function getHeatingStatus($status) {
-	global $gpioOn;
-	if ($status == $gpioOn)
+	if ($status === null)
+		return "Non disponibile";
+	else if ($status)
 		return "On";
 	else
 		return "Off";
 }
 
 function getHeatingColor($status) {
-	global $gpioOn;
-	if ($status == $gpioOn)
+	if ($status === null)
+		return "label-danger";
+	else if ($status)
 		return "label-warning";
 	else
 		return "label-default";
@@ -226,25 +258,27 @@ function isThermostatActive() {
 		return false;
 }
 
+// Accende il relè caldaia. Ritorna true se lo Shelly ha eseguito il comando
 function switchHeatingOn() {
-	global $URL_SWITCH_ON, $context;
-    $status = file_get_contents($URL_SWITCH_ON, false, $context);
+	global $shelly_switch_id;
+	return shellyRpc("Switch.Set", array("id" => $shelly_switch_id, "on" => true)) !== null;
 }
 
+// Spegne il relè caldaia. Ritorna true se lo Shelly ha eseguito il comando
 function switchHeatingOff() {
-	global $URL_SWITCH_OFF, $context;
-    $status = file_get_contents($URL_SWITCH_OFF, false, $context);
+	global $shelly_switch_id;
+	return shellyRpc("Switch.Set", array("id" => $shelly_switch_id, "on" => false)) !== null;
 }
 
 function getAll() {
-	global $URL_GET_ALL, $URL_GET_STATUS, $context, $gpioOn, $gpioOff;
+	global $URL_GET_ALL, $context;
 	$rawdata = file_get_contents($URL_GET_ALL, false, $context);
 	if ($rawdata == false) $data = ["Non disponibile", "Non disponibile", "Non disponibile"];
 	else {
 		//  temp, humidity, hindex
 		$data = array_map('floatval', explode(',', trim($rawdata, "[")));
     }
-    $data[3] = !isHeatingActive();
+    $data[3] = isHeatingActive();	// true = acceso, false = spento, null = Shelly non raggiungibile
     $data[4] = 0; //intval(isBoostActive());
 	return $data;
 }

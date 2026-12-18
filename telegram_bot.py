@@ -21,10 +21,9 @@ import sys
 
 #emoncms read api key
 #read_apikey = "&apikey=6e1562cbdaa8314338e8c191ad59cc5e";
-URL_GET_ALL = "http://192.168.5.20/password/get_all"
-
 # thermostat API
 IP = "http://192.168.5.11/heating/api.php?"
+URL_GET_ALL = IP + "get_all"
 GET_STATUS = IP + "get_status"
 SET_STATUS = IP + "set_status="
 GET_BOOST = IP + "get_boost"
@@ -207,28 +206,22 @@ def handle(msg):
 
         try:
             response = urllib.request.urlopen(URL_GET_ALL).read()
-            # data returned [temperature, boiler]
+            # JSON: temperature, humidity, hindex, heating [on,off,unknown]
+            result = json.loads(response.decode("utf-8"))
         except:
             bot.sendMessage(chat_id,"Impossibile connettersi al termostato")
             return
 
-        #print("emoncms response:", response)
-
-        content = response.decode("utf-8")    
-        tmp = content.split('close')
-        tmp = tmp[1].strip()
-        result = tmp.split(",")
-        
-        # temp = $data[0], humidity = $data[1], hindex = $data[2], status = $data[3], mode = $data[4]
-        #print(result[3])
-        if result[3] == "1":
+        if result["heating"] == "on":
+            riscaldamento = "ON"
+        elif result["heating"] == "off":
             riscaldamento = "OFF"
         else:
-            riscaldamento = "ON"
+            riscaldamento = "Non disponibile (Shelly non raggiungibile)"
         data += "\nRiscaldamento: " + riscaldamento
-        data += "\nTemperatura: " + result[0] + " °C" 
-        data += "\nUmidita': " + result[1] + " %"
-        data += "\nTemp. percepita: " + result[2] + " °C"
+        data += "\nTemperatura: " + str(result["temperature"]) + " °C"
+        data += "\nUmidita': " + str(result["humidity"]) + " %"
+        data += "\nTemp. percepita: " + str(result["hindex"]) + " °C"
 
         external_url = "http://api.openweathermap.org/data/2.5/weather?id=" + WeatherCityID + "&appid=" + WeatherAPIKey + "&units=metric"
 

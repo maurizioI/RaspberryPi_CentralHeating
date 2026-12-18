@@ -3,4 +3,5 @@ schedule/*
 log/*
 config/telegram_config.ini
 config/config.ini
+config/shelly_password
 .vscode/*

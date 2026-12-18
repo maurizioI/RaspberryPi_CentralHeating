@@ -9,10 +9,12 @@
 	// temp = $data[0], humidity = $data[1], hindex = $data[2], status = $data[3], mode = $data[4]
 	$data = getAll();
 	
-	//$heatingActive = isHeatingActive();
+	// stato del relè letto dallo Shelly: true / false, null se non raggiungibile
+	if ($data[3] === null) {
+		file_put_contents($logFile, date("d/m/y @ H:i") . " ERRORE: Shelly caldaia non raggiungibile, nessuna azione\n", FILE_APPEND);
+		exit();
+	}
 	$heatingActive = $data[3];
-	if ($heatingActive == $gpioOn) $heatingActive = true;
-	else $heatingActive = false;
 
 	// Thermostat Status
 	if (isThermostatActive()) $status = true;
