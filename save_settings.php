@@ -45,6 +45,13 @@ if (isset($_POST["switch_prog"])) {
 	}
 }
 
+if (isset($_POST["shelly_address"])) {
+	// solo IP o nome host, con porta opzionale (es. 192.168.5.21 oppure shelly-caldaia.local:80)
+	$shelly_new = trim($_POST["shelly_address"]);
+	if ($shelly_new != "" && preg_match('/^[A-Za-z0-9.\-]+(:[0-9]{1,5})?$/', $shelly_new))
+		file_put_contents("config/shelly_address", $shelly_new);
+}
+
 if (isset($_POST["emoncms_address"])) {
 	if ($_POST["emoncms_address"] != "")
 		file_put_contents("config/emoncms_address", $_POST["emoncms_address"]);
