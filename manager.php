@@ -6,14 +6,24 @@
 
 	include("functions.php");
 
-	$heatingActive = isHeatingActive();
+	// temp = $data[0], humidity = $data[1], hindex = $data[2], status = $data[3], mode = $data[4]
+	$data = getAll();
+	
+	//$heatingActive = isHeatingActive();
+	$heatingActive = $data[3];
+	if ($heatingActive == $gpioOn) $heatingActive = true;
+	else $heatingActive = false;
+
+	// Thermostat Status
+	if (isThermostatActive()) $status = true;
+	else 	$status = false;
 
 	// Boost
 	$boostExit = "cancelled";
 	if(isBoostActive()) {
 		$heatingBoost = true;
 		if(getBoostRemaining() <= 0) {
-			file_put_contents($logFile, date("d/m/y @ H:i") . " Boost Expired\n", FILE_APPEND);
+			file_put_contents($logFile, date("d/m/y @ H:i") . " Modalità Manuale Finita\n", FILE_APPEND);
 			$boostExit = "expired";
 			unlink("schedule/boost");
 			$heatingBoost = false;
@@ -26,68 +36,95 @@
 
 
 	// Timer
-	$now = date("N")-1 . "-" . date("G") . "-" . floor(date("i")/15)*15;
-	if(file_exists("schedule/" . $now)) {
+	//$now = date("N")-1 . "-" . date("G") . "-" . floor(date("i")/30)*30;
+	$now = now($prog);
+	
+	$tempFromSchedule = 0;
+	if(file_exists("schedule/" . $prog . "/" . $now)) {
+		$tempFromSchedule = intval(file_get_contents("schedule/" . $prog . "/" . $now));		
 		$heating = true;
 	}
 	else {
+		$tempFromSchedule = $OffTemp;
 		$heating = false;
 	}
 
 
 	// Weather
-	$tempNow = getTemp();
-	$tempCold = getTempCold();
-	if($tempNow <= $tempCold) {
+	// check if nominal or perceived temp
+	if ($temp_to_use == "nominal")
+		$tempNow = floatval($data[0]);
+	else
+		$tempNow = floatval($data[2]);
+
+	if ($heatingActive) $weatherCold = true;
+	else $weatherCold = false;
+
+	if($tempNow < ($tempFromSchedule - $hysteresis) ) {
 		$weatherCold = true;
 	}
-	else {
+	else if ($tempNow > ($tempFromSchedule + $hysteresis)) {
 		$weatherCold = false;
 	}
 
-
-
-
 	// Logic
+	if(intval($data[4]) == 1) {
+		// emergency mode set on arduino
+		file_put_contents($logFile, date("d/m/y @ H:i") . " Modalità emergenza ON\n", FILE_APPEND);
+		exit();
+	}
+
+	if(!$status) {
+		// MODE: OFF
+		if($heatingActive) {
+			switchHeatingOff();
+			file_put_contents($logFile, date("d/m/y @ H:i") . " Termostato Off\n", FILE_APPEND);
+		}
+		exit();
+	}
 	if($heatingBoost) {
+		// MODE: MANUAL (boost)
 		if(!$heatingActive) {
-			file_put_contents($gpioFile, $gpioOn);
-			file_put_contents($logFile, date("d/m/y @ H:i") . " Heating On (Boost Active)\n", FILE_APPEND);
+			if($tempNow < $boostTemp) { 
+				switchHeatingOn();
+				file_put_contents($logFile, date("d/m/y @ H:i") . " Riscaldamento On (Modalità Manuale)\n", FILE_APPEND);
+			}
+		} else if ($heatingActive) {
+			if($tempNow > $boostTemp) { 
+				switchHeatingOff();
+				file_put_contents($logFile, date("d/m/y @ H:i") . " Riscaldamento OFF (Modalità Manuale, temp attuale $tempNow C)\n", FILE_APPEND);
+			}
 		}
 		exit();
 	}
 	if($heating && $weatherCold) {
+		// MODE: AUTO --> switch on due to clock and temp
 		if(!$heatingActive) {
-			file_put_contents($gpioFile, $gpioOn);
-			file_put_contents($logFile, date("d/m/y @ H:i") . " Heating On (Timer active & temp below $tempCold C)\n", FILE_APPEND);
+			switchHeatingOn();
+			file_put_contents($logFile, date("d/m/y @ H:i") . " Riscaldamento On (Orologio attivo + temp attuale $tempNow C)\n", FILE_APPEND);
 		}
 		exit();
 	}
-	if(!$weatherCold && !$heating) {
+	if(!$heating) {
+		// MODE: AUTO --> switch off due to clock
 		if($heatingActive) {
-			file_put_contents($gpioFile, $gpioOff);
-			file_put_contents($logFile, date("d/m/y @ H:i") . " Heating Off (Timer inactive & temp above $tempCold C)\n", FILE_APPEND);
- 		}
-		exit();
-	}
-	if($weatherCold && !$heating) {
-		if($heatingActive) {
-			file_put_contents($gpioFile, $gpioOff);
-			file_put_contents($logFile, date("d/m/y @ H:i") . " Heating Off (Timer inactive)\n", FILE_APPEND);
+			switchHeatingOff();
+			file_put_contents($logFile, date("d/m/y @ H:i") . " Riscaldamento Off (Orologio inattivo)\n", FILE_APPEND);
 		}
 		exit();
-	}
+	}	
 	if(!$weatherCold && $heating) {
+		// MODE: AUTO --> switch off due to high temp
 		if($heatingActive) {
-			file_put_contents($gpioFile, $gpioOff);
-			file_put_contents($logFile, date("d/m/y @ H:i") . " Heating Off (Temp above $tempCold C)\n", FILE_APPEND);
+			switchHeatingOff();
+			file_put_contents($logFile, date("d/m/y @ H:i") . " Riscaldamento Off (Temp attuale $tempNow C)\n", FILE_APPEND);
 		}
 		exit();
 	}
 	if(!$heatingBoost) { // not sure if this ever gets triggered?
 		if($heatingActive) {
-			file_put_contents($gpioFile, $gpioOff);
-			file_put_contents($logFile, date("d/m/y @ H:i") . " Heating Off (Boost $boostExit)\n", FILE_APPEND);
+			switchHeatingOff();
+			file_put_contents($logFile, date("d/m/y @ H:i") . " Riscaldamento Off (Manuale $boostExit)\n", FILE_APPEND);
 		}
 		exit();
 	}

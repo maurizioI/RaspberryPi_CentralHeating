@@ -1,0 +1,12 @@
+[Unit]
+Description=Run zigbee2mqtt2emoncms every 1 minute
+Requires=zigbee2mqtt2emoncms.service
+
+[Timer]
+Unit=zigbee2mqtt2emoncms.service
+OnBootSec=5min
+OnUnitActiveSec=60s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

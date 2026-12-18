@@ -1,0 +1,13 @@
+; list of sensors with name and emoncms ID
+[first_section]
+one = 1
+five = 5
+animal = BIRD
+
+[second_section]
+path = "/usr/local/bin"
+URL = "http://www.example.com/~username"
+
+[sensors_list]
+sensors[sala_gello] = 9
+sensors[camera_letto_gello] = "http://git.php.net"

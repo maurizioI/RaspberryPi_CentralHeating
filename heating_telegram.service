@@ -1,0 +1,15 @@
+[Unit]
+Description=heating telegram bot service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3.5 /var/www/html/heating/telegram_bot.py
+Restart=always
+RestartSec=60s
+StartLimitBurst=5
+StartLimitInterval=5m
+
+[Install]
+WantedBy=multi-user.target

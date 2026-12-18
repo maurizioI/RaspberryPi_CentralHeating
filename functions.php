@@ -5,106 +5,36 @@
 // If you want to use a current temperatre from alternative source, edit the getTemp() function below.
 
 
-include("config.php");
+require("config.php");
 
 
 // Enable debugging
 error_reporting(E_ALL);
 ini_set('display_errors', true);
 
+function getExtTemp() {
+	global $WeatherAPIKey;
+	global $WeatherCityID;
+	$url = "http://api.openweathermap.org/data/2.5/weather?id=" . $WeatherCityID . "&appid=" . $WeatherAPIKey . "&units=metric";
+	$str = file_get_contents($url);
+	if ($str == false) {
+		$temp = "Non disponibile";
+	} else {
+		$json = json_decode($str, true); // decode the JSON into an associative array
+		$temp = $json['main']['temp'];
+	}
+	
+	//echo '<pre>' . print_r($json, true) . '</pre>';
+	return $temp;
+}
+
 function getTemp() {
-	global $bbcWeatherID;
-	$url = "http://open.live.bbc.co.uk/weather/feeds/en/" . $bbcWeatherID . "/observations.rss";
-	$context  = stream_context_create(array('http' => array('header' => 'Accept: application/xml')));
-	$xml = file_get_contents($url, false, $context);
-	$xml = simplexml_load_string($xml);
-	//echo "<pre>";
-	//print_r($xml);
-	//echo "</pre>";
-	$k = $xml->channel->item->title;
-	preg_match('/, (\d+)/', $k, $matches);
-	return $matches[1];
-}
-
-
-function getNextChange() {
-
-	$dowMap = array('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun');
-
-	if (isBoostActive())
-		return "Boost end " . getBoostRemaining() . " min";
-
-	// Start from current point to end of week
-	$minskip = date("i");
-	$hourskip = date("G");
-	$dayskip = date("N")-1;
-	for ($day = 0; $day < 7; $day++)
-		for ($hour = 0; $hour <= 23; $hour++)
-			for ($min = 0; $min <= 60; $min=$min+15)
-				if ($day >= $dayskip && $hour >= $hourskip && $min >= $minskip){ 
-					$minskip=0;
-					$hourskip=0;
-					$dayskip=0;
-					$file = "schedule/" . $day . "-" . $hour . "-" . $min;
-					//echo $file . "\n";
-					if($min==0) $min="00";
-					if (isHeatingActive()){
-						if (!file_exists($file))
-							return "Off at $hour:$min";
-					}
-					else {
-						if (file_exists($file))
-							return "On at $hour:$min";
-					}
-				}
-
-	// Start from beginning of week to current point
-	$minskip = date("i");
-	$hourskip = date("G");
-	$dayskip = date("N")-1;
-	for ($day = 0; $day < 7; $day++)
-		for ($hour = 0; $hour <= 23; $hour++)
-			for ($min = 0; $min <= 60; $min=$min+15)
-				if ($day <= $dayskip && $hour <= $hourskip && $min <= $minskip) {
-					$minskip=0;
-					$hourskip=0;
-					$dayskip=0;
-					$file = "schedule/" . $day . "-" . $hour . "-" . $min;
-					if($min==0) $min="00";
-					if (isHeatingActive()) {
-						if (!file_exists($file))
-							return "Off at $hour:$min (" . $dowMap[$day] . ")";
-					}
-					else {
-						if (file_exists($file))
-							return "On at $hour:$min (" . $dowMap[$day] . ")";
-					}
-				}
-}
-
-
-
-function isHeatingActive() {
-	global $gpioFile, $gpioOn;
-	$gpioStatus = file_get_contents($gpioFile);
-	if($gpioStatus==$gpioOn)
-		return true;
-	else
-		return false;
-}
-
-function getHeatingStatus() {
-	if (isHeatingActive())
-		return "On";
-	else
-		return "Off";
-}
-
-function getHeatingColor() {
-	if (isHeatingActive())
-		return "label-warning";
-	else
-		return "label-default";
+	// get temp from arduino
+	global $URL_GET_TEMP, $context;
+    $temp = file_get_contents($URL_GET_TEMP, false, $context);
+    if ($temp == false) 
+    	$temp = $OffTemp;
+	return $temp;
 }
 
 function isBoostActive() {
@@ -114,11 +44,124 @@ function isBoostActive() {
 		return false;
 }
 
-function getBoostStatus() {
+
+function getNextChange($schedule) {
+	// schedule can be: weekly or holidays
+	
+	if (!isThermostatActive()) return "Non Disponibile";
+
 	if (isBoostActive())
-		return "Active";
+		return "Fine manuale " . getBoostRemaining() . " min";
+	
+	$dowMap = array('Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom');	
+		
+	$now = date("N")-1 . "-" . date("G") . "-" . floor(date("i")/30)*30;
+	if(file_exists("schedule/" . $now)) $timer_status = true;	
+	else $timer_status = false;
+
+	// Start from current point to end of week
+	$minskip = date("i");
+	$hourskip = date("G");
+	$dayskip = date("N")-1;
+	//echo "skip: ". $dayskip . "-" . $hourskip . "-" . $minskip , "\r\n";
+	for ($day = 0; $day < 7; $day++)
+		for ($hour = 0; $hour <= 23; $hour++)
+			for ($min = 0; $min <= 60; $min=$min+30)
+				if ($day >= $dayskip && $hour >= $hourskip && $min >= $minskip){ 
+					$minskip=0;
+					$hourskip=0;
+					$dayskip=0;
+					if($min==60) {
+						$hour = $hour+1;
+						$min = 0;
+					}
+					$file = "schedule/" . $schedule . "/" . $day . "-" . $hour . "-" . $min;
+					//echo $file , "\n";
+					if ($timer_status) {
+						if (!file_exists($file)) {
+							if ($min==0) $min="00";
+							return "Off alle $hour:$min";
+							}
+					}
+					else {
+						if (file_exists($file)) {
+							if ($min==0) $min="00";
+							return "On alle $hour:$min";
+							}
+					}
+				}
+
+	// Start from beginning of week to current point
+	$minskip = date("i");
+	$hourskip = date("G");
+	$dayskip = date("N")-1;
+	for ($day = 0; $day < 7; $day++)
+		for ($hour = 0; $hour <= 23; $hour++)
+			for ($min = 0; $min <= 30; $min=$min+30)
+				if ($day <= $dayskip && $hour <= $hourskip && $min <= $minskip) {
+					$minskip=0;
+					$hourskip=0;
+					$dayskip=0;
+					if($min==60) {
+						$hour = $hour+1;
+						$min = 0;
+					}
+					$file = "schedule/" . $schedule . "/" . $day . "-" . $hour . "-" . $min;
+					//echo $file . "\n";
+					if ($timer_status) {
+						if (!file_exists($file)) {
+							if ($min==0) $min="00";
+							return "Off alle $hour:$min (" . $dowMap[$day] . ")";
+						}
+					}
+					else {
+						if (file_exists($file)) {
+							if ($min==0) $min="00";
+							return "On alle $hour:$min (" . $dowMap[$day] . ")";
+						}
+					}
+				}
+	// if no match
+	return "Non disponibile";
+}
+
+function isHeatingActive() {  
+    // get value from arduino
+    global $URL_GET_STATUS, $gpioOn, $context;
+    $status = file_get_contents($URL_GET_STATUS, false, $context);
+    if ($status == false) {
+    	echo "ERROR on getting status";
+    }
+    $resultArray = explode(PHP_EOL, $status);
+    $status = intval($resultArray[1]);
+    if ($status == $gpioOn) return true;
+    else return false;
+}
+
+function getHeatingStatus($status) {
+	global $gpioOn;
+	if ($status == $gpioOn)
+		return "On";
 	else
-		return "Inactive";
+		return "Off";
+}
+
+function getHeatingColor($status) {
+	global $gpioOn;
+	if ($status == $gpioOn)
+		return "label-warning";
+	else
+		return "label-default";
+}
+
+function getBoostStatus($mode) {
+	// mode = 0 --> auto, mode = 1 --> emergenza su arduino
+	if (intval($mode) == 1)
+		return "Emergenza ON";
+	else if (isBoostActive())
+		return "Attivo";
+	else
+		return "Non Attivo";
 }
 
 function getBoostColor() {
@@ -147,5 +190,124 @@ function getTempCold() {
 	return $temp;
 }
 
+function getTargetTemp() {
+	$temp = file_get_contents("schedule/tempCold");
+	return $temp;
+}
+
+function getColor($temp) {
+	switch ($temp) {
+		case 21:
+			$color = "label-21";
+			break;
+		case 20:
+			$color = "label-success";
+			break;
+		case 19:
+			$color = "label-warning";
+			break;
+		case 18:
+			$color = "label-primary";
+			break;
+		case "OFF":
+			$color = "label-info";
+			break;
+		default:
+			$color = "label-danger";
+			break;
+	}
+	return $color;
+}
+
+function isThermostatActive() {
+	if (file_exists("schedule/status"))
+		return true;
+	else
+		return false;
+}
+
+function switchHeatingOn() {
+	global $URL_SWITCH_ON, $context;
+    $status = file_get_contents($URL_SWITCH_ON, false, $context);
+}
+
+function switchHeatingOff() {
+	global $URL_SWITCH_OFF, $context;
+    $status = file_get_contents($URL_SWITCH_OFF, false, $context);
+}
+
+function getAll() {
+	global $URL_GET_ALL, $URL_GET_STATUS, $context, $gpioOn, $gpioOff;
+	$rawdata = file_get_contents($URL_GET_ALL, false, $context);
+	if ($rawdata == false) $data = ["Non disponibile", "Non disponibile", "Non disponibile"];
+	else {
+		//  temp, humidity, hindex
+		$data = array_map('floatval', explode(',', trim($rawdata, "[")));
+    }
+    $data[3] = !isHeatingActive();
+    $data[4] = 0; //intval(isBoostActive());
+	return $data;
+}
+
+function isHoliday($holidays_file, $context) {
+	$today = date("Y") . "-" . date("m") . "-" . date("d");				// yyyy-mm-dd
+	//$today = date("m") . "-" . date("d");				// mm-dd
+	$holidays = file_get_contents($holidays_file, false, $context);
+	$split = explode(",", $holidays);
+	if (in_array($today,$split)) return true;	// festivo
+	else return false;
+}
+
+function isPreHoliday($holidays_file, $context) {
+	// controllo se domani è nella lista
+	$holidays = file_get_contents($holidays_file, false, $context);
+	$split = explode(",", $holidays);
+	$datetime = new DateTime('tomorrow');
+	$tomorrow = $datetime->format('YY-mm-DD');		// yyyy-mm-dd
+	if (in_array($tomorrow,$split)) return true;
+	else return false;
+}
+
+function now($schedule) {
+	if ($schedule == "weekly")
+		$now = date("N")-1 . "-" . date("G") . "-" . floor(date("i")/30)*30;
+	else {
+		// 0 - feriale, 1 - prefestivo, 2 - festivo
+		$weekday = date("N");
+		if ($weekday == 7)
+			// Domenica
+			$day = 2;
+		else if ($weekday == 6)
+			// Sabato
+			$day = 1;
+		else {
+			// Giorno infrasettimanale - cercare nella lista dei giorni di festa
+			// Cerca nelle ferie
+			global $HOLIDAYS_ITA, $MY_HOLIDAYS, $context;
+			
+			if (isHoliday($MY_HOLIDAYS, $context) == true) $day = 2;	// ferie
+			else {
+				// non è un giorno di ferie, cerco nelle festività nazionali
+				if (isHoliday($HOLIDAYS_ITA, $context) == true) $day = 2;	// festivo
+				else {
+					// non è festivo, controllo se è prefestivo
+					if (isPreHoliday($HOLIDAYS_ITA, $context) == true) $day = 1;	// pre-festivo
+					else $day = 0;	//feriale
+				}
+			}
+		}
+		$now = $day . "-" . date("G") . "-" . floor(date("i")/30)*30;
+	}
+	
+	return $now;
+}
+
+function getHolidays($holidays_file) {
+	//read holidays already saved
+	global $context;
+	$holidays = file_get_contents($holidays_file, false, $context);
+	return $holidays;
+	
+}
 
 ?>
