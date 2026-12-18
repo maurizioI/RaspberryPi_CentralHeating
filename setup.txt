@@ -26,11 +26,9 @@ git clone https://github.com/maurizioI/smart-thermostat.git heating
 # Move to heating folder
 cd heating
 
-# Python3.5 for telegram and zigbee2mqtt brige (newer versions do not work - at least 3.9)
-sudo apt-get install python3.5
+# Python3 for zigbee2mqtt brige
+sudo apt-get install python3
 sudo apt-get install python3-pip
-sudo pip3 install telepot
-pip3 install telepot
 sudo pip3 install paho-mqtt python-etcd
 pip3 install paho-mqtt python-etcd
 
@@ -69,18 +67,16 @@ sudo systemctl enable zigbee2mqtt2emoncms.service
 #################################
 
 # create customized configuration files
-sudo cp config/telegram_config.ini-default config/telegram_config.ini
 sudo cp config/config.ini-default config/config.ini
 
 # change permission to edit conf files
-sudo chown $USER /var/www/html/heating/config/telegram_config.ini
 sudo chown $USER /var/www/html/heating/config/config.ini
 
 # edit conf files
+# Shelly caldaia: IP in config/shelly_address (o dalla pagina Impostazioni), password in config/shelly_password
 
 # Set permissions
 sudo chown www-data /var/www/html/heating/schedule/ -R
-sudo chown www-data /var/www/html/heating/config/telegram_config.ini
 sudo chown www-data /var/www/html/heating/config/config.ini
 
 # Turn cron logging off
@@ -101,21 +97,3 @@ sudo nano /etc/cron.d/heating
 sudo crontab -e
 # add the following
 0 2 * * 5 /sbin/reboot -r now>/dev/null 2>&1
-
-# check telegram_bot.py executuon
-sudo python3.5 telegram_bot.py
-
-# make script executable
-sudo chmod +x telegram_bot.py
-
-# check heating_telegram.service configuration and add telegram bot as service
-sudo cp heating_telegram.service /etc/systemd/system/heating_telegram.service
-
-# Once this has been copied, you can attempt to start the service using the following command:
-sudo systemctl start heating_telegram.service
-
-# When you are happy that this starts and stops your app, you can have it start automatically on reboot by using this command:
-sudo systemctl enable heating_telegram.service
-
-# check the status
-sudo systemctl status heating_telegram.service

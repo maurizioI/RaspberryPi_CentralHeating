@@ -65,7 +65,7 @@
 		
 		<?php
 		// data initialization
-		// temp = $data[0], humidity = $data[1], hindex = $data[2], status = $data[3], mode = $data[4]
+		// temp = $data[0], humidity = $data[1], hindex = $data[2], status = $data[3]
 		$data = getAll();
 		?>
 		
@@ -76,7 +76,7 @@
 		</div>
 		<div class="row">
 			<div class="col-xs-6 col-sm-3 col-md-2"><h4>Modalità Manuale:</h4></div>
-			<div class="col-xs-6 col-sm-3 col-md-2"><h4><span class="label <?= getBoostColor(); ?> col-xs-12 col-md-12"><?= getBoostStatus($data[4]); ?></span></h4></div>
+			<div class="col-xs-6 col-sm-3 col-md-2"><h4><span class="label <?= getBoostColor(); ?> col-xs-12 col-md-12"><?= getBoostStatus(); ?></span></h4></div>
 			<div class="col-xs-0 col-sm-6 col-md-8"></div>
 		</div>
 
@@ -113,7 +113,7 @@
 
 				$tempCold = getTempCold();
 				// if the thermostat is off then the manual option will be disabled
-				if (!isThermostatActive() or intval($data[4]) == 1)
+				if (!isThermostatActive())
 					$disabled = "disabled";
 				else	$disabled = "";
 

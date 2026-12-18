@@ -1,6 +1,6 @@
 <?php
 
-// API service: telegram bot will use this as API service
+// API service
 // key (password) not required up to now
 // Response protocol: [success,fail,already_set] for set, or [on,off] for get
 // provided API:

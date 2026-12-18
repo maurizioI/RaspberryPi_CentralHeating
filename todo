@@ -1,10 +1,8 @@
 * add logrotate to schedule log!
 * aggiungere monitoraggio batteria sensori zigbee (alert, in pagina termostato?)
 * mostrare più temperature in app heatig
-* mostrare più temperature in telegram
 1. improve configurations:
 	a. make one config file, using standard parse_ini_file and custom write_ini_file (https://stackoverflow.com/questions/5695145/how-to-read-and-write-to-an-ini-file-with-php)
-	b. add telegram settings as bot ID and chat IDs
 	c. fix config git issues using config-sample.ini file approach (https://stackoverflow.com/questions/1268378/create-ini-file-write-values-in-php)
 2. add MQTT settings in settings page
 3. sistemare permessi log API

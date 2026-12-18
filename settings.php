@@ -106,6 +106,15 @@
 
    <h3>Avanzate</h3>
    
+   <!--Shelly caldaia address  --> 
+   <div class = "form-group">
+      <label class = "col-xs-6 col-sm-3 col-md-3 control-label">Indirizzo Shelly caldaia</label>
+		
+      <div class = "col-xs-3 col-sm-3 col-md-2">
+         <input type = "text" class = "form-control" name = "shelly_address" placeholder = "<?php echo htmlspecialchars($shelly_address); ?>" >
+      </div>
+   </div>  
+   
    <!--emoncms address  --> 
    <div class = "form-group">
       <label class = "col-xs-6 col-sm-3 col-md-3 control-label">Emoncms address</label>

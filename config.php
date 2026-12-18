@@ -21,11 +21,17 @@ $logFile ="schedule/log";
 //$gpioFile = "/sys/class/gpio/gpio4/value";
 //$gpioFile = "/var/www/html/heating/schedule/gpio_file.txt";
 
-// GPIO on value
-$gpioOn = 0;
-
-// GPIO off value
-$gpioOff = 1;
+// Shelly 1 Mini Gen4 che comanda la caldaia (API RPC locali, Gen2+)
+// Indirizzo: file config/shelly_address (es. 192.168.5.21), altrimenti il valore di default qui sotto
+$shelly_address = file_exists("config/shelly_address") ? trim(file_get_contents("config/shelly_address")) : "192.168.5.21";
+// Utente per l'autenticazione digest dello Shelly: e' sempre "admin"
+$shelly_user = "admin";
+// Password: file config/shelly_password (non versionato). Se il file non c'e', niente autenticazione
+$shelly_password = file_exists("config/shelly_password") ? trim(file_get_contents("config/shelly_password")) : "";
+// Canale del relè (lo Shelly 1 Mini ne ha uno solo: 0)
+$shelly_switch_id = 0;
+// Timeout delle chiamate allo Shelly, in secondi
+$shelly_timeout = 5;
 
 // OFF temperature
 //$OffTemp = 10;
@@ -81,24 +87,12 @@ if (file_exists("config/emon_hindex_feed_ID")) {
 	$emon_hindex_feed_ID = 0;
 }
 
-// URL get heating status
-$URL_GET_STATUS = 'http://192.168.5.20/password/get_status';
+// URL get heating status (vecchio dispositivo, sostituito dallo Shelly)
+//$URL_GET_STATUS = 'http://192.168.5.20/password/get_status';
 
-// URL get temperature
-//$URL_GET_TEMP = 'http://192.168.5.20/password/get_hindex';
-$URL_GET_TEMP = 'http://' . $emoncms_address . '/emoncms/feed/fetch.json?ids=' .$emon_temperature_feed_ID. '&apikey=' .$emon_read_apikey;
-
-$URL_GET_HUMIDITY = 'http://' . $emoncms_address . '/emoncms/feed/fetch.json?ids=' .$emon_humidity_feed_ID. '&apikey=' .$emon_read_apikey;
-
-$URL_GET_HINDEX = 'http://' . $emoncms_address . '/emoncms/feed/fetch.json?ids=' .$emon_hindex_feed_ID. '&apikey=' .$emon_read_apikey;
-
-// URL switch on heating
-$URL_SWITCH_ON = 'http://192.168.5.20/password/on';
-//$URL_SWITCH_ON = "fake/get_all";
-
-// URL switch off heating
-$URL_SWITCH_OFF = 'http://192.168.5.20/password/off';
-//$URL_SWITCH_OFF = "fake/get_all";
+// URL switch on/off heating (vecchio dispositivo, sostituito dallo Shelly)
+//$URL_SWITCH_ON = 'http://192.168.5.20/password/on';
+//$URL_SWITCH_OFF = 'http://192.168.5.20/password/off';
 
 // URL get all
 //$URL_GET_ALL = 'http://192.168.5.20/password/get_all';
